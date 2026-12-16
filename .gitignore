@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Database files (data never goes into git)
+*.db
+
+# Secrets (passwords and tokens never go into git!)
+.env
+
+# Editors
+.vscode/
+.idea/
+.DS_Store
