@@ -23,19 +23,29 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 
-def fetch_rates(base: str, quote: str, start: date | None = None) -> list[dict]:
+def fetch_rates(base: str, quote: str, start: date | None = None, retries: int = 3) -> list[dict]:
     """Fetch rates from the API.
 
     Without start, returns only the latest rate. With start, returns one rate
     per day from start until today. Each row looks like: {date, base, quote, rate}
+
+    Network errors and timeouts are retried with a growing wait (2s, 4s, ...).
     """
     params = {"base": base, "quotes": quote}
     if start:
         params["from"] = start.isoformat()
 
-    response = httpx.get(f"{config.API_BASE_URL}/rates", params=params, timeout=10)
-    response.raise_for_status()  # raises an exception on 4xx/5xx responses
-    return response.json()
+    for attempt in range(1, retries + 1):
+        try:
+            response = httpx.get(f"{config.API_BASE_URL}/rates", params=params, timeout=30)
+            response.raise_for_status()  # raises an exception on 4xx/5xx responses
+            return response.json()
+        except (httpx.TimeoutException, httpx.ConnectError) as exc:
+            if attempt == retries:
+                raise
+            wait = 2 ** attempt
+            log.warning("%s/%s attempt %d failed (%s), retrying in %ds", base, quote, attempt, exc, wait)
+            time.sleep(wait)
 
 
 def save_rates(rows: list[dict]) -> int:
