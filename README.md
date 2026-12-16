@@ -7,8 +7,9 @@ This is a DevOps learning project: each stage adds a new layer on top of it (Doc
 ## Architecture
 
 ```
-Frankfurter API  →  collector  →  database  →  api (FastAPI)  →  frontend (Next.js)  →  browser
-                   (hourly)       (SQLite)     port 8000          port 3000
+Frankfurter API  →  collector  →  database    →  api (FastAPI)  →  frontend (Next.js)  →  browser
+                   (hourly)       PostgreSQL     port 8000          port 3000
+                                  (SQLite locally)
 ```
 
 | Path | What it does |
@@ -19,8 +20,40 @@ Frankfurter API  →  collector  →  database  →  api (FastAPI)  →  fronten
 | `app/api.py` | REST API that serves the rates |
 | `tests/` | Automated tests |
 | `frontend/` | Next.js dashboard (see [frontend/README.md](frontend/README.md)) |
+| `Dockerfile` | Image for the api and collector |
+| `docker-compose.yml` | Runs all services together |
 
-## Setup
+## Quick start with Docker
+
+Requires Docker with Docker Compose.
+
+```bash
+cp .env.example .env      # then edit .env and set a real POSTGRES_PASSWORD
+docker compose up --build
+```
+
+Then open:
+- http://localhost:3000 (dashboard)
+- http://localhost:8000/docs (API docs)
+
+On first start the collector fetches the last 365 days, which takes a few seconds.
+
+| Service | What it runs | Port |
+|---|---|---|
+| `db` | PostgreSQL 17 | internal only |
+| `api` | FastAPI backend | 8000 |
+| `collector` | Fetches rates every hour | none |
+| `frontend` | Next.js dashboard | 3000 |
+
+Useful commands:
+```bash
+docker compose ps                  # status and health of each service
+docker compose logs -f collector   # follow one service's logs
+docker compose down                # stop everything (data is kept)
+docker compose down -v             # stop and delete the database too
+```
+
+## Local development without Docker
 
 Requires Python 3.11 or newer.
 
@@ -109,7 +142,7 @@ CURRENCIES=USD,CHF python -m app.collector --once          # Linux / macOS
 - [x] v0.1: collector + API + SQLite + tests
 - [x] Version control with Git and GitHub
 - [x] Next.js dashboard (charts)
-- [ ] Docker, Docker Compose and PostgreSQL
+- [x] Docker, Docker Compose and PostgreSQL
 - [ ] Deploy to a server with a domain and HTTPS (Caddy)
 - [ ] CI/CD with GitHub Actions
 - [ ] Monitoring (Uptime Kuma, Prometheus, Grafana)

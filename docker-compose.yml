@@ -1,0 +1,81 @@
+# Runs the whole application with one command:
+#   docker compose up --build
+#
+#   browser → frontend (:3000) → api (:8000) → db (PostgreSQL)
+#                                collector  ↗
+#
+# Settings and passwords come from the .env file (copy .env.example to .env).
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Keeps the data when containers are removed or recreated
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No "ports:" here: the database is only reachable from inside this network
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      CURRENCIES: ${CURRENCIES}
+      TARGET_CURRENCY: ${TARGET_CURRENCY}
+      LOG_LEVEL: ${LOG_LEVEL}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    ports:
+      # Exposed so you can open http://localhost:8000/docs while learning.
+      # On a real server we'll remove this and only expose the frontend.
+      - "8000:8000"
+    restart: unless-stopped
+
+  collector:
+    build: .
+    command: ["python", "-m", "app.collector", "--backfill", "365"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      CURRENCIES: ${CURRENCIES}
+      TARGET_CURRENCY: ${TARGET_CURRENCY}
+      FETCH_INTERVAL_MINUTES: ${FETCH_INTERVAL_MINUTES}
+      LOG_LEVEL: ${LOG_LEVEL}
+    depends_on:
+      # Wait for the api: it creates the database tables on startup
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    environment:
+      # Inside the Docker network, services reach each other by name
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  db-data:
