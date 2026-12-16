@@ -15,3 +15,7 @@ venv/
 .vscode/
 .idea/
 .DS_Store
+
+# Node.js / Next.js
+node_modules/
+.next/

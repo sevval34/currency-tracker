@@ -1,16 +1,14 @@
 # Currency Tracker
 
-A small service that regularly fetches exchange rates (USD, EUR, GBP → TRY) from the free [Frankfurter API](https://frankfurter.dev), stores them in a database and serves them through a REST API.
+A small service that regularly fetches exchange rates (USD, EUR, GBP → TRY) from the free [Frankfurter API](https://frankfurter.dev), stores them in a database, serves them through a REST API and shows them on a Next.js dashboard.
 
 This is a DevOps learning project: each stage adds a new layer on top of it (Docker, HTTPS, CI/CD, monitoring...).
 
-## Architecture (v0.1)
+## Architecture
 
 ```
-Frankfurter API  →  collector  →  database (SQLite)  →  api (FastAPI)  →  you / browser
-                   (hourly)                              /health
-                                                         /rates/latest
-                                                         /rates/history
+Frankfurter API  →  collector  →  database  →  api (FastAPI)  →  frontend (Next.js)  →  browser
+                   (hourly)       (SQLite)     port 8000          port 3000
 ```
 
 | Path | What it does |
@@ -20,6 +18,7 @@ Frankfurter API  →  collector  →  database (SQLite)  →  api (FastAPI)  →
 | `app/collector.py` | Fetches rates from the API and stores them |
 | `app/api.py` | REST API that serves the rates |
 | `tests/` | Automated tests |
+| `frontend/` | Next.js dashboard (see [frontend/README.md](frontend/README.md)) |
 
 ## Setup
 
@@ -64,6 +63,14 @@ Try it in your browser:
 - http://localhost:8000/rates/history?currency=USD&days=30
 - http://localhost:8000/health
 
+**Terminal 3: start the dashboard** (requires Node.js 20 or newer)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Then open http://localhost:3000
+
 ## Tests
 
 ```bash
@@ -101,7 +108,7 @@ CURRENCIES=USD,CHF python -m app.collector --once          # Linux / macOS
 
 - [x] v0.1: collector + API + SQLite + tests
 - [x] Version control with Git and GitHub
-- [ ] Streamlit dashboard (charts)
+- [x] Next.js dashboard (charts)
 - [ ] Docker, Docker Compose and PostgreSQL
 - [ ] Deploy to a server with a domain and HTTPS (Caddy)
 - [ ] CI/CD with GitHub Actions
